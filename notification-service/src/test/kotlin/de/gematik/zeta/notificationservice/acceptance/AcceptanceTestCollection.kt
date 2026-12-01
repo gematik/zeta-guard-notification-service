@@ -44,6 +44,7 @@ import de.gematik.zeta.notificationservice.testsupport.TestClient.getNotificatio
 import de.gematik.zeta.notificationservice.testsupport.TestClient.getPushers
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postNotification
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postNotificationSuccessfullyGetId
+import de.gematik.zeta.notificationservice.testsupport.TestClient.postNotificationWithBody
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postPusher
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postPusherWithBody
 import de.gematik.zeta.notificationservice.testsupport.TestClient.pushkeysOf
@@ -60,6 +61,7 @@ import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.notNullValue
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -252,6 +254,54 @@ abstract class AcceptanceTestCollection {
         val body = requests.single().bodyAsString
         assertTrue(body.contains("Hello World!")) { "payload should be forwarded" }
         assertTrue(body.contains(notificationId)) { "batch item id should be the notification id" }
+    }
+
+    @Test
+    @DisplayName("A_29965: a notification request with a property outside the contract is rejected with 400")
+    fun requestWithUnknownTopLevelPropertyIsRejected() {
+        val identifier = "X299650005"
+        val pushkey = "acc-unknown-property"
+        registerEnabledDevice(identifier, pushkey)
+
+        postNotificationWithBody(
+            """
+            {
+              "user": { "id_type": "kvnr", "value": "$identifier" },
+              "channel": "$CHANNEL",
+              "payload": { "message": "Hello World!" },
+              "unexpected": "value"
+            }
+            """.trimIndent(),
+        ).statusCode(400)
+            .body("errorCode", equalTo("M_INVALID_PARAM"))
+            .body("errorDetail", containsString("user, channel, payload, prio, reference"))
+            .body("errorDetail", not(containsString("unexpected")))
+            .body("notification_id", nullValue())
+
+        assertTrue(
+            pushGateway.findMatchingBatchRequests(pushkey).isEmpty(),
+        ) { "a rejected request is never dispatched" }
+    }
+
+    @Test
+    @DisplayName("A_29965: additional properties inside the payload are accepted and forwarded")
+    fun additionalPayloadPropertiesAreAccepted() {
+        val identifier = "X299650006"
+        val pushkey = "acc-free-payload"
+        registerEnabledDevice(identifier, pushkey)
+
+        postNotificationWithBody(
+            """
+            {
+              "user": { "id_type": "kvnr", "value": "$identifier" },
+              "channel": "$CHANNEL",
+              "payload": { "message": "Hello World!", "fachdienst_specific": { "nested": [1, 2] } }
+            }
+            """.trimIndent(),
+        ).statusCode(202)
+
+        val body = pushGateway.awaitRequest(pushkey).single().bodyAsString
+        assertTrue(body.contains("fachdienst_specific")) { "payload keys are use-case specific and must pass through" }
     }
 
     // A_29966

@@ -220,6 +220,15 @@ object TestClient {
             .post("/notifications")
             .then()
 
+    fun postNotificationWithBody(body: String): ValidatableResponse =
+        RestAssured
+            .given()
+            .contentType(ContentType.JSON)
+            .body(body)
+            .`when`()
+            .post("/notifications")
+            .then()
+
     fun getChannels(
         identifier: String,
         query: String?,

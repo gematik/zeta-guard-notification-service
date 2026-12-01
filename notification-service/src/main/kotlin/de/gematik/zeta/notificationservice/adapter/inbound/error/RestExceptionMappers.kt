@@ -66,6 +66,12 @@ class RestExceptionMappers {
                 errorResponse(BAD_REQUEST, "M_MISSING_PARAM", detail)
             }
 
+            // `additionalProperties: false` violated. Its message is ours and names only the allowed
+            // properties, so unlike a parse error it is safe to return.
+            is UnknownPropertiesException -> {
+                errorResponse(BAD_REQUEST, "M_INVALID_PARAM", e.message)
+            }
+
             // Deliberately drops the exception message. It quotes the offending part of the request body, which
             // can hold the pushkey (the device token) and `iss` (the initial shared secret), and errorDetail is
             // returned to the client and logged (A_29978).

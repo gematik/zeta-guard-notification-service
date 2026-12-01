@@ -38,7 +38,9 @@ import de.gematik.zeta.notificationservice.testsupport.TestClient.registerEnable
 import de.gematik.zeta.notificationservice.testsupport.TestClient.registerPusher
 import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -164,6 +166,71 @@ class NotificationResourceTest {
     fun submitNotification_withTelematikIdDeclaredAsKvnr_returns400WithInvalidParam() {
         TestClient
             .postNotification("5-2-KH-AKA-1234567890")
+            .statusCode(400)
+            .body("errorCode", equalTo("M_INVALID_PARAM"))
+    }
+
+    @Test
+    fun submitNotification_withUnknownTopLevelProperty_returns400WithInvalidParam() {
+        val identifier = "X110413022"
+        registerEnabledDevice(identifier, "notif-unknown-property")
+
+        TestClient
+            .postNotificationWithBody(
+                """
+                {
+                  "user": { "id_type": "kvnr", "value": "$identifier" },
+                  "channel": "${TestClient.CHANNEL}",
+                  "payload": { "message": "hi" },
+                  "prio": "high",
+                  "reference": "trigger-42",
+                  "encrypt": true
+                }
+                """.trimIndent(),
+            ).statusCode(400)
+            .body("errorCode", equalTo("M_INVALID_PARAM"))
+            .body("errorDetail", not(containsString("encrypt")))
+    }
+
+    @Test
+    fun submitNotification_withUnknownPropertyInsideUser_isAccepted() {
+        // Only NotificationRequest itself is declared additionalProperties: false; UserIdentifier is not.
+        val identifier = "X110413023"
+        registerEnabledDevice(identifier, "notif-user-extra")
+
+        TestClient
+            .postNotificationWithBody(
+                """
+                {
+                  "user": { "id_type": "kvnr", "value": "$identifier", "display_name": "ignored" },
+                  "channel": "${TestClient.CHANNEL}",
+                  "payload": { "message": "hi" }
+                }
+                """.trimIndent(),
+            ).statusCode(202)
+    }
+
+    @Test
+    fun submitNotification_withMissingRequiredField_stillReturns400WithMissingParam() {
+        TestClient
+            .postNotificationWithBody("""{ "channel": "${TestClient.CHANNEL}", "payload": {} }""")
+            .statusCode(400)
+            .body("errorCode", equalTo("M_MISSING_PARAM"))
+            .body("errorDetail", containsString("user"))
+    }
+
+    @Test
+    fun submitNotification_withNonObjectBody_returns400WithInvalidParam() {
+        TestClient
+            .postNotificationWithBody("""[{ "channel": "${TestClient.CHANNEL}" }]""")
+            .statusCode(400)
+            .body("errorCode", equalTo("M_INVALID_PARAM"))
+    }
+
+    @Test
+    fun submitNotification_withMalformedJson_returns400WithInvalidParam() {
+        TestClient
+            .postNotificationWithBody("""{ "user": """)
             .statusCode(400)
             .body("errorCode", equalTo("M_INVALID_PARAM"))
     }

@@ -77,7 +77,7 @@ class HsmSimulatorTestResource : QuarkusTestResourceLifecycleManager {
 
         private const val IMAGE_ENV = "HSM_SIM_IMAGE"
         private const val DEFAULT_IMAGE =
-            "registry.tas-devtools-gitlab.spree.de/zeta/zeta-guard/ngx_pep/hsm_sim:main-c86ca5b5"
+            "registry.tas-devtools-gitlab.spree.de/zeta/zeta-guard/ngx_pep/hsm_sim:2.0.1"
         private const val GRPC_PORT = 50051
     }
 }

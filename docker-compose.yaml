@@ -109,7 +109,7 @@ services:
         condition: service_started
 
   hsm-proxy:
-    image: ${HSM_SIM_IMAGE:-registry.tas-devtools-gitlab.spree.de/zeta/zeta-guard/ngx_pep/hsm_sim:main-c86ca5b5}
+    image: ${HSM_SIM_IMAGE:-registry.tas-devtools-gitlab.spree.de/zeta/zeta-guard/ngx_pep/hsm_sim:2.0.1}
     platform: linux/amd64
     ports:
       - "50051:50051"

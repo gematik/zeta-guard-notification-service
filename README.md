@@ -516,6 +516,19 @@ forward them as `-D` flags — set them as environment variables:
 NOTIFICATION_API_FDV_ENABLED=false ./gradlew build
 ```
 
+The test suites run against the default both-APIs variant only. A change to the API packages
+(`adapter/inbound/rs`, `adapter/inbound/fdv`), or to anything annotated `@IfBuildProperty` or
+`@Provider`, can still break a single-API variant: a class that is a bean in the default build may be
+missing there, or be registered differently. `ApplicationStartTest` boots the application and nothing
+else, so it runs in every variant. Run it for both single-API variants before merging such a change:
+
+```shell script
+NOTIFICATION_API_FDV_ENABLED=false ./gradlew :notification-service:test --tests "*ApplicationStartTest"   # RS-only
+NOTIFICATION_API_RS_ENABLED=false ./gradlew :notification-service:test --tests "*ApplicationStartTest"    # FdV-only
+```
+
+CI does the same in every pipeline (job `api-variant-start`).
+
 ## Development
 
 ### Build and test
@@ -526,6 +539,10 @@ NOTIFICATION_API_FDV_ENABLED=false ./gradlew build
 ./gradlew :notification-service:jacocoTestReport
 ./gradlew :keychain-generator:installDist       # keychain generator distribution, see "Record keys"
 ```
+
+The tests above start the default both-APIs variant only. A change to the API packages or to a class
+annotated `@IfBuildProperty` or `@Provider` also needs the start check of the RS-only and the FdV-only
+variant, see [API mode](#api-mode-build-time).
 
 ### Static analysis
 
@@ -572,7 +589,8 @@ The keychain generator (see "Record keys") is a plain JVM image from
 `$CI_REGISTRY_IMAGE/keychain-generator:<version>` in every pipeline and signed on tags and `main`.
 
 Each tag also gets an immutable `-<short-sha>` variant. Merge-request pipelines build only the
-default variant to stay fast; pushes to `main` build all three. Published images are scanned with
+default variant to stay fast; pushes to `main` build all three. Every pipeline boots the RS-only and
+the FdV-only variant once, see [API mode](#api-mode-build-time). Published images are scanned with
 Trivy and signed. The verify stage of the pipeline runs detekt, Spotless, the compiler and the
 tests — see [`.gitlab-ci.yml`](.gitlab-ci.yml).
 

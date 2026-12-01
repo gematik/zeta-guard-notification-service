@@ -33,11 +33,10 @@ import de.gematik.zeta.notificationservice.testsupport.EncryptedPushTestSupport.
 import de.gematik.zeta.notificationservice.testsupport.EncryptedPushTestSupport.OTHER_ISS
 import de.gematik.zeta.notificationservice.testsupport.TestClient.CHANNEL
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postNotification
+import de.gematik.zeta.notificationservice.testsupport.TestClient.postNotificationWithBody
 import de.gematik.zeta.notificationservice.testsupport.TestClient.postPusher
 import de.gematik.zeta.notificationservice.testsupport.TestClient.pushkeysOf
 import de.gematik.zeta.notificationservice.testsupport.TestClient.registerEncryptedDevice
-import io.restassured.RestAssured
-import io.restassured.http.ContentType
 import kotlinx.serialization.json.JsonPrimitive
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
@@ -67,29 +66,27 @@ abstract class EncryptedPushAcceptanceTestCollection {
 
     // A_29968
     @Test
-    @DisplayName("A_29968: the resource server cannot switch encryption off for a notification")
+    @DisplayName("A_29968: an encryption instruction from the resource server is rejected, not evaluated")
     fun resourceServerCannotSwitchEncryptionOff() {
         val identifier = "X299680001"
         val pushkey = "enc-rs-flag"
         registerEncryptedDevice(identifier, pushkey, ISS, currentMonth, KEY_IDENTIFIER)
 
-        RestAssured
-            .given()
-            .contentType(ContentType.JSON)
-            .body(
-                """
-                {
-                  "user": { "id_type": "kvnr", "value": "$identifier" },
-                  "channel": "$CHANNEL",
-                  "payload": { "message": "Klartext erwuenscht" },
-                  "encrypt": false
-                }
-                """.trimIndent(),
-            ).`when`()
-            .post("/notifications")
-            .then()
-            .statusCode(202)
+        postNotificationWithBody(
+            """
+            {
+              "user": { "id_type": "kvnr", "value": "$identifier" },
+              "channel": "$CHANNEL",
+              "payload": { "message": "Klartext erwuenscht" },
+              "encrypt": false
+            }
+            """.trimIndent(),
+        ).statusCode(400)
+            .body("errorCode", equalTo("M_INVALID_PARAM"))
 
+        // The same notification without the instruction goes out encrypted, so the 400 above came from the
+        // instruction alone. Asserting per pushkey also shows the rejected request reached neither endpoint.
+        postNotification(identifier).statusCode(202)
         assertEquals(1, pushGateway.awaitEncryptedRequest(pushkey).size)
         assertTrue(pushGateway.findMatchingBatchRequests(pushkey).isEmpty()) { "nothing may reach the plain endpoint" }
     }

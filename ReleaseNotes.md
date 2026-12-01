@@ -1,5 +1,18 @@
 # Release Notes
 
+## Release 2.0.3
+
+### fixed
+
+- **Breaking for Resource Servers:** `POST /notifications` now enforces `additionalProperties: false`
+  of `NotificationRequest` and rejects a body with a top-level property other than `user`, `channel`,
+  `payload`, `prio` and `reference` with `400 M_INVALID_PARAM`. Such properties were silently ignored
+  before, so an encryption instruction a Resource Server must not send (A_29968) went unnoticed. Keys
+  inside `payload` remain free-form.
+- The FdV-only image (`-fdv`) starts again. It failed at startup with
+  `NoSuchMethodException: …NotificationRequestReader.<init>()` since the change above; no release
+  contains the failure.
+
 ## Release 2.0.2
 
 ### fixed
@@ -24,6 +37,8 @@
   `append: true` stay shared, and each user keeps managing its own registration. A pushkey the Push
   Gateway rejects is now also removed from the owner index, so it no longer blocks another user from
   registering it.
+- An empty `Idempotency-Key` header is rejected with `400 INVALID_PARAM` (A_29992) instead of being
+  treated as absent.
 
 ## Release 2.0.1
 
